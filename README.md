@@ -116,9 +116,9 @@ kubectl -n k8s-gc logs deploy/garbage-collector -f
 
 ## CI/CD (Jenkins)
 
-`Jenkinsfile` — 멀티브랜치 파이프라인, `main` 브랜치에서만 빌드·배포한다.
+Jenkins는 `develop`과 `main`에서 이미지를 빌드해 Harbor에 푸시하고, 빌드별 태그로 배포한다.
 
-1. **Build & Push** — `docker.build` 로 이미지 빌드 후 Harbor 에 `${BUILD_NUMBER}-${GIT_SHA}` + `latest` 태그로 푸시
-2. **Deploy** — `kubectl apply -f deploy/gc-deployment.yaml` → `set image`(불변 태그) → `rollout status`
+- `develop` 배포 시 `garbage-collector-dev`에 테스트 이미지를 지정한 뒤 복제본을 1개로 늘린다. 개발용 GC는 `GC_DELETE=false`로 실행한다.
+- `main` 배포 시 운영용 `garbage-collector`의 롤아웃이 성공하면 개발용 GC의 복제본을 0개로 줄인다. 운영 배포가 실패하면 개발용 GC는 기존 상태를 유지한다.
 
-필요 사항: Harbor 크리덴셜 ID `harbor`, Docker/kubectl 이 설치된 에이전트(`agent any`).
+Jenkins 에이전트에 Docker와 kubectl, Harbor 크리덴셜 ID `harbor`가 필요하다. 배포 계정에는 `k8s-gc` 네임스페이스의 개발용 Deployment를 조회하고 복제본 수를 조정할 권한이 필요하다.

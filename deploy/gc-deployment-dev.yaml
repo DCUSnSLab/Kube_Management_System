@@ -100,7 +100,7 @@ metadata:
   labels:
     app: garbage-collector-dev
 spec:
-  replicas: 1
+  replicas: 0  # develop 배포 시 Jenkins가 테스트 이미지 지정 후 1개로 조정
   strategy:
     type: Recreate
   selector:
