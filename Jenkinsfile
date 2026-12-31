@@ -16,6 +16,7 @@ pipeline {
         REGISTRY  = 'harbor.cu.ac.kr'
         IMAGE     = 'kube_management_system/gc'
         NAMESPACE = 'k8s-gc'
+        DEV_DEPLOYMENT = 'garbage-collector-dev'
     }
 
     stages {
@@ -36,7 +37,7 @@ pipeline {
                         env.FLOAT_TAG   = 'latest'
                         env.ENV_LABEL   = '운영'
                     } else {
-                        env.DEPLOYMENT  = 'garbage-collector-dev'
+                        env.DEPLOYMENT  = env.DEV_DEPLOYMENT
                         env.MANIFEST    = 'deploy/gc-deployment-dev.yaml'
                         env.IMAGE_TAG   = "dev-${env.BUILD_NUMBER}-${env.GIT_SHA}"
                         env.FLOAT_TAG   = 'dev-latest'
@@ -79,7 +80,19 @@ pipeline {
                     kubectl -n ${NAMESPACE} set image deployment/${DEPLOYMENT} \\
                         ${DEPLOYMENT}=${REGISTRY}/${IMAGE}:${IMAGE_TAG}
 
+                    if [ "${BRANCH_NAME}" = "develop" ]; then
+                        kubectl -n ${NAMESPACE} scale deployment/${DEV_DEPLOYMENT} --replicas=1
+                    fi
+
                     kubectl -n ${NAMESPACE} rollout status deployment/${DEPLOYMENT} --timeout=3m
+
+                    # 운영 배포가 성공한 경우에만 개발용 GC를 종료한다.
+                    if [ "${BRANCH_NAME}" = "main" ]; then
+                        dev=\$(kubectl -n ${NAMESPACE} get deployment/${DEV_DEPLOYMENT} --ignore-not-found -o name)
+                        if [ -n "\$dev" ]; then
+                            kubectl -n ${NAMESPACE} scale "\$dev" --replicas=0
+                        fi
+                    fi
                 """
             }
         }
